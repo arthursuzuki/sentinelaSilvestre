@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GuardNature - Sensor Inteligente de Proteção</title>
+    <meta name="description" content="Proteja seu jardim e plantações com tecnologia de detecção inteligente. Solução ecológica e não invasiva para afastar animais." />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --background: hsl(36, 33%, 97%);
+            --foreground: hsl(28, 25%, 15%);
+            --card: hsl(0, 0%, 100%);
+            --primary: hsl(28, 45%, 35%);
+            --primary-foreground: hsl(36, 33%, 97%);
+            --secondary: hsl(75, 25%, 55%);
+            --muted: hsl(36, 20%, 90%);
+            --muted-foreground: hsl(28, 15%, 45%);
+            --accent: hsl(25, 75%, 58%);
+            --border: hsl(36, 20%, 85%);
+            --radius: 0.75rem;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--background);
+            color: var(--foreground);
+            line-height: 1.6;
+        }
+
+        /* Navbar */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 50;
+            background: hsla(36, 33%, 97%, 0.8);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .nav-container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 1rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            text-decoration: none;
+            color: var(--foreground);
+        }
+
+        .logo-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: var(--radius);
+            background: linear-gradient(135deg, hsl(28, 45%, 35%) 0%, hsl(28, 35%, 45%) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s;
+        }
+
+        .logo:hover .logo-icon {
+            transform: scale(1.05);
+        }
+
+        .logo-text {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: var(--muted-foreground);
+            font-size: 1.0rem;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+
+        .nav-links a:hover {
+            color: var(--foreground);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, hsl(28, 45%, 35%) 0%, hsl(28, 35%, 45%) 100%);
+            color: var(--primary-foreground);
+            padding: 0.5rem 1.5rem;
+            border-radius: var(--radius);
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            box-shadow: 0 4px 20px -4px hsla(28, 25%, 15%, 0.08);
+            transition: opacity 0.2s;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+        }
+
+        /* Hero Section */
+        .hero {
+            position: relative;
+            margin-top: 4rem;
+            padding: 6rem 1.5rem;
+            text-align: center;
+            background: linear-gradient(135deg, hsl(28, 45%, 35%) 0%, hsl(28, 35%, 45%) 100%);
+            color: white;
+            background-image: url('https://images-cdn.welcomesoftware.com/Zz0zODNmMTBiODJhNDMxMWVjYTlkODNlNTRhZTdhYzNjZA==?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOlsiMzgzZjEwYjgyYTQzMTFlY2E5ZDgzZTU0YWU3YWMzY2QiXSwiZXhwIjoxNjM0Njk3NzIwfQ.iJ41air-qgu_2YiLIjx7Rk6xujTee_YdKqCO_RdI7Ow');
+            background-repeat: no-repeat;
+            background-size: cover;
+            background-position: center;
+            z-index: 1;
+        }
+
+        .hero::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background-color: rgba(55, 37, 5, 0.727);
+            z-index: -1;
+            height: 100%;
+        }
+
+        .hero h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+            line-height: 1.2;
+        }
+
+        .hero p {
+            font-size: 1.25rem;
+            max-width: 42rem;
+            margin: 0 auto 2rem;
+            opacity: 0.95;
+        }
+
+        /* Benefits Section */
+        .benefits {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 4rem 1.5rem;
+        }
+
+        .section-title {
+            text-align: center;
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 3rem;
+        }
+
+        .benefits-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+        }
+
+        .benefit-card {
+            background: var(--card);
+            border-radius: var(--radius);
+            padding: 2rem;
+            box-shadow: 0 4px 20px -4px hsla(28, 25%, 15%, 0.08);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .benefit-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 32px -8px hsla(28, 25%, 15%, 0.12);
+        }
+
+        .benefit-icon {
+            width: 3rem;
+            height: 3rem;
+            border-radius: 0.5rem;
+            background: linear-gradient(135deg, hsl(28, 45%, 35%) 0%, hsl(28, 35%, 45%) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1rem;
+            font-size: 1.5rem;
+        }
+
+        .benefit-card h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .benefit-card p {
+            color: var(--muted-foreground);
+            font-size: 0.875rem;
+        }
+
+        /* CTA Section */
+        .cta {
+            background: linear-gradient(135deg, hsl(36, 33%, 97%) 0%, hsl(0, 0%, 100%) 100%);
+            padding: 4rem 1.5rem;
+            text-align: center;
+        }
+
+        .cta h2 {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        .cta p {
+            color: var(--muted-foreground);
+            margin-bottom: 2rem;
+            font-size: 1.125rem;
+        }
+
+        /* Footer */
+        footer {
+            background: var(--card);
+            border-top: 1px solid var(--border);
+            padding: 3rem 1.5rem;
+        }
+
+        .footer-content {
+            max-width: 1280px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .footer-brand {
+            grid-column: span 2;
+        }
+
+        .footer-logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .footer-logo-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: var(--radius);
+            background: linear-gradient(135deg, hsl(28, 45%, 35%) 0%, hsl(28, 35%, 45%) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .footer-brand p {
+            color: var(--muted-foreground);
+            font-size: 0.875rem;
+            max-width: 400px;
+        }
+
+        .footer-section h3 {
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+
+        .footer-links {
+            list-style: none;
+        }
+
+        .footer-links li {
+            margin-bottom: 0.5rem;
+        }
+
+        .footer-links a {
+            color: var(--muted-foreground);
+            text-decoration: none;
+            font-size: 0.875rem;
+            transition: color 0.2s;
+        }
+
+        .footer-links a:hover {
+            color: var(--foreground);
+        }
+
+        .footer-bottom {
+            text-align: center;
+            padding-top: 2rem;
+            border-top: 1px solid var(--border);
+            color: var(--muted-foreground);
+            font-size: 0.875rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .nav-links {
+                display: none;
+            }
+
+            .hero h1 {
+                font-size: 2rem;
+            }
+
+            .hero p {
+                font-size: 1rem;
+            }
+
+            .footer-brand {
+                grid-column: span 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav>
+        <div class="nav-container">
+            <a href="index.html" class="logo">
+                <div class="logo-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: hsl(36, 33%, 97%);">
+                        <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+                        <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+                    </svg>
+                </div>
+                <span class="logo-text">GuardNature</span>
+            </a>
+
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="about.html">Nossa História</a></li>
+                <li><a href="dashboard.html">Dashboard</a></li>
+            </ul>
+
+            <a href="dashboard.html" class="btn-primary">Acessar Sensor</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <h1>Proteja Seu Espaço com Inteligência</h1>
+        <p>Sistema de detecção inteligente que mantém animais afastados de forma segura e ecológica. Monitore em tempo real e proteja seu jardim sem prejudicar a natureza.</p>
+        <a href="dashboard.html" class="btn-primary" style="font-size: 1rem; padding: 0.75rem 2rem;">Ver Dashboard</a>
+    </section>
+
+    <!-- Benefits Section -->
+    <section class="benefits">
+        <h2 class="section-title">Por Que Escolher GuardNature?</h2>
+        <div class="benefits-grid">
+            <div class="benefit-card">
+                <div class="benefit-icon">🎯</div>
+                <h3>Detecção Precisa</h3>
+                <p>Sensor de movimento de alta precisão que detecta animais instantaneamente, sem falsos alarmes.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">🌿</div>
+                <h3>Ecologicamente Correto</h3>
+                <p>Sistema sonoro não invasivo que afasta animais sem causar danos ou estresse excessivo.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">📊</div>
+                <h3>Monitoramento em Tempo Real</h3>
+                <p>Acompanhe todas as atividades através do dashboard intuitivo com gráficos e estatísticas detalhadas.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">🔋</div>
+                <h3>Baixo Consumo de Energia</h3>
+                <p>Tecnologia eficiente que funciona por longos períodos com consumo mínimo de energia.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">🌧️</div>
+                <h3>Resistente às Intempéries</h3>
+                <p>Design robusto e à prova d'água, funcionando perfeitamente em qualquer condição climática.</p>
+            </div>
+
+            <div class="benefit-card">
+                <div class="benefit-icon">⚙️</div>
+                <h3>Fácil Instalação</h3>
+                <p>Configure seu sensor em minutos, sem necessidade de conhecimento técnico ou ferramentas especiais.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="cta">
+        <h2>Pronto para Proteger Seu Espaço?</h2>
+        <p>Comece a monitorar seu jardim agora mesmo com tecnologia inteligente</p>
+        <a href="dashboard.html" class="btn-primary" style="font-size: 1rem; padding: 0.75rem 2rem;">Acessar Dashboard</a>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div class="footer-brand">
+                <div class="footer-logo">
+                    <div class="footer-logo-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: hsl(36, 33%, 97%);">
+                            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+                            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+                        </svg>
+                    </div>
+                    <span style="font-size: 1.25rem; font-weight: 700;">GuardNature</span>
+                </div>
+                <p>Tecnologia inteligente para proteção ecológica. Mantenha seu jardim e plantações seguras sem prejudicar os animais.</p>
+            </div>
+
+            <div class="footer-section">
+                <h3>Links Rápidos</h3>
+                <ul class="footer-links">
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="about.html">Nossa História</a></li>
+                    <li><a href="dashboard.html">Dashboard</a></li>
+                </ul>
+            </div>
+
+            <div class="footer-section">
+                <h3>Contato</h3>
+                <ul class="footer-links">
+                    <li>contato@guardnature.com</li>
+                    <li>(11) 9999-9999</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="footer-bottom">
+            © 2025 GuardNature · Todos os direitos reservados
+        </div>
+    </footer>
+</body>
+</html>

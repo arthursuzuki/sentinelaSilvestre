@@ -1,0 +1,22 @@
+{
+	"folders": [
+		{
+			"path": "../../../../../Área de Trabalho/Sistemas embarcados"
+		},
+		{
+			"name": "Sistemas embarcados",
+			"path": "../../Sistemas embarcados"
+		},
+		{
+			"name": "wi fi",
+			"path": "../../wi fi"
+		},
+		{
+			"name": "Projeto De Embarcados",
+			"path": ".."
+		}
+	],
+	"settings": {
+		"liveServer.settings.multiRootWorkspaceName": "Projeto De Embarcados"
+	}
+}
