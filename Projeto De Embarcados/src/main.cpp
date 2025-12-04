@@ -1,7 +1,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <SPIFFS.h>
-#include <PubSubClient.h>   // <<< MQTT
+#include <PubSubClient.h>
 
 // =====================================================================
 // WiFi
@@ -12,10 +12,9 @@ const char* password = "bemvindoaocesar";
 // =====================================================================
 // MQTT CONFIG
 // =====================================================================
-const char* mqtt_server = "192.168.1.100";   // <<< COLOQUE O IP DO BROKER
-const int   mqtt_port   = 1883;              // porta padrão MQTT
-
-const char* mqtt_user = "";                  // deixe vazio se não usar auth
+const char* mqtt_server = "192.168.1.100";
+const int   mqtt_port   = 1883;
+const char* mqtt_user = "";
 const char* mqtt_pass = "";
 
 WiFiClient espClient;
@@ -30,7 +29,7 @@ void mqttReconnect() {
       Serial.print("Falha. rc=");
       Serial.print(mqtt.state());
       Serial.println(" tentando em 2s...");
-      delay(2000);
+      vTaskDelay(2000 / portTICK_PERIOD_MS);
     }
   }
 }
@@ -77,13 +76,14 @@ int detecPorDia[7]   = {0,0,0,0,0,0,0};
 int detecPorTipo[3]  = {0,0,0};
 const char* horarioPico = "18h-20h";
 
+
 // =====================================================================
 // Funções
 // =====================================================================
 void tocarBuzzer(int duracaoMs) {
   pinMode(PIN_BUZZER, OUTPUT);
   digitalWrite(PIN_BUZZER, HIGH);
-  delay(duracaoMs);
+  vTaskDelay(duracaoMs / portTICK_PERIOD_MS);
   digitalWrite(PIN_BUZZER, LOW);
 }
 
@@ -95,35 +95,28 @@ void registraDeteccao(const char* origem) {
   if (strcmp(origem, "MH") == 0) detecPorTipo[0]++;
   else if (strcmp(origem, "PIR") == 0) detecPorTipo[1]++;
 
-  Serial.print("Detecção [");
-  Serial.print(origem);
-  Serial.print("] — Total: ");
-  Serial.println(totalDeteccoes);
+  Serial.printf("Detecção [%s] — Total: %d\n", origem, totalDeteccoes);
 
   tocarBuzzer(100);
 
-  // ===================== MQTT SEND =====================
   String topic = String("esp32/sensores/") + origem;
   mqtt.publish(topic.c_str(), "1");
 }
 
-// MH ====================================================
 void lerMH() {
   int raw = digitalRead(PIN_MH);
   mhState = (raw == HIGH);
 
-  if (!mhLastState && mhState) {
-    unsigned long now = millis();
-    if (now - lastMHDetection > mhCooldown) {
-      totalMH++;
-      registraDeteccao("MH");
-      lastMHDetection = now;
-    }
+  unsigned long now = millis();
+  if (!mhLastState && mhState && (now - lastMHDetection > mhCooldown)) {
+    totalMH++;
+    registraDeteccao("MH");
+    lastMHDetection = now;
   }
+
   mhLastState = mhState;
 }
 
-// PIR ===================================================
 void lerPIR() {
   int raw = digitalRead(PIN_PIR);
   unsigned long now = millis();
@@ -134,12 +127,12 @@ void lerPIR() {
     if (!pirHighConfirmado) {
       unsigned long tempoHigh = now - pirHighStart;
 
-      if (tempoHigh >= pirBruscoMinHighTime) {
-        if (now - lastPIRDetection > pirCooldown) {
-          totalPIR++;
-          registraDeteccao("PIR");
-          lastPIRDetection = now;
-        }
+      if (tempoHigh >= pirBruscoMinHighTime &&
+          now - lastPIRDetection > pirCooldown) {
+
+        totalPIR++;
+        registraDeteccao("PIR");
+        lastPIRDetection = now;
 
         pirHighConfirmado = true;
         pirState = true;
@@ -154,15 +147,10 @@ void lerPIR() {
   pirLastState = pirState;
 }
 
-// LDR ===================================================
 void lerLDR() {
   luminosidade = analogRead(PIN_LDR);
-
-  // envia luminosidade continuamente (1x por loop)
-  char buffer[16];
-  sprintf(buffer, "%d", luminosidade);
-  mqtt.publish("esp32/sensores/ldr", buffer);
 }
+
 
 // =====================================================================
 // Dashboard JSON
@@ -180,14 +168,14 @@ void handleDashboardDados() {
   json += "\"detecPorDia\":[";
   for (int i = 0; i < 7; i++) {
     if (i > 0) json += ",";
-    json += String(detecPorDia[i]);
+    json += detecPorDia[i];
   }
   json += "],";
 
   json += "\"detecPorTipo\":[";
   for (int i = 0; i < 3; i++) {
     if (i > 0) json += ",";
-    json += String(detecPorTipo[i]);
+    json += detecPorTipo[i];
   }
   json += "],";
 
@@ -211,6 +199,45 @@ void handleDashboardPage() {
   server.streamFile(file, "text/html");
   file.close();
 }
+
+
+// =====================================================================
+// === Tasks FreeRTOS ==================================================
+// =====================================================================
+
+// ---- Task Sensores --------------------------------------------------
+void taskSensores(void *parameter) {
+  for (;;) {
+    lerMH();
+    lerPIR();
+    lerLDR();
+    vTaskDelay(50 / portTICK_PERIOD_MS);
+  }
+}
+
+// ---- Task MQTT ------------------------------------------------------
+void taskMQTT(void *parameter) {
+  for (;;) {
+    if (!mqtt.connected()) mqttReconnect();
+    mqtt.loop();
+
+    // envia LDR 1x por ciclo
+    char buffer[16];
+    sprintf(buffer, "%d", luminosidade);
+    mqtt.publish("esp32/sensores/ldr", buffer);
+
+    vTaskDelay(500 / portTICK_PERIOD_MS);
+  }
+}
+
+// ---- Task HTTP ------------------------------------------------------
+void taskHTTP(void *parameter) {
+  for (;;) {
+    server.handleClient();
+    vTaskDelay(10 / portTICK_PERIOD_MS);
+  }
+}
+
 
 // =====================================================================
 // SETUP
@@ -242,21 +269,18 @@ void setup() {
 
   server.on("/dashboard", handleDashboardPage);
   server.on("/dados", handleDashboardDados);
-
   server.begin();
   Serial.println("Servidor HTTP iniciado");
+
+  // ===================== CRIAÇÃO DAS TASKS ======================
+  xTaskCreatePinnedToCore(taskSensores, "Sensores", 4096, NULL, 2, NULL, 1);
+  xTaskCreatePinnedToCore(taskMQTT,     "MQTT",     4096, NULL, 2, NULL, 1);
+  xTaskCreatePinnedToCore(taskHTTP,     "HTTP",     4096, NULL, 1, NULL, 0);
 }
 
 // =====================================================================
-// LOOP
+// LOOP — não é mais usado
 // =====================================================================
 void loop() {
-  if (!mqtt.connected()) mqttReconnect();
-  mqtt.loop();
-
-  server.handleClient();
-
-  lerMH();
-  lerPIR();
-  lerLDR();
+  // FreeRTOS controla tudo
 }
