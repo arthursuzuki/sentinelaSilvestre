@@ -1,76 +1,85 @@
 #include <WiFi.h>
 #include <WebServer.h>
-#include <SPIFFS.h>   // <<< importante
+#include <SPIFFS.h>
+#include <PubSubClient.h>   // <<< MQTT
 
+// =====================================================================
+// WiFi
+// =====================================================================
 const char* ssid     = "uaifai-tiradentes";
 const char* password = "bemvindoaocesar";
 
+// =====================================================================
+// MQTT CONFIG
+// =====================================================================
+const char* mqtt_server = "192.168.1.100";   // <<< COLOQUE O IP DO BROKER
+const int   mqtt_port   = 1883;              // porta padrão MQTT
+
+const char* mqtt_user = "";                  // deixe vazio se não usar auth
+const char* mqtt_pass = "";
+
+WiFiClient espClient;
+PubSubClient mqtt(espClient);
+
+void mqttReconnect() {
+  while (!mqtt.connected()) {
+    Serial.print("Conectando ao MQTT... ");
+    if (mqtt.connect("ESP32_Sensor", mqtt_user, mqtt_pass)) {
+      Serial.println("Conectado!");
+    } else {
+      Serial.print("Falha. rc=");
+      Serial.print(mqtt.state());
+      Serial.println(" tentando em 2s...");
+      delay(2000);
+    }
+  }
+}
+
+// =====================================================================
+// Servidor HTTP
+// =====================================================================
 WebServer server(80);
 
-// ===================== CONFIGURAÇÃO DOS SENSORES ======================
-
-// MH Sensor Series (movimento 1)
+// =====================================================================
+// Sensores
+// =====================================================================
 const int PIN_MH = 27;
 bool mhState = false;
 bool mhLastState = false;
 unsigned long lastMHDetection = 0;
-const unsigned long mhCooldown = 3000;  
+const unsigned long mhCooldown = 3000;
 
-// PIR tradicional (movimento 2)
 const int PIN_PIR = 23;
-bool pirState = false;       // estado lógico "detecção confirmada"
-bool pirLastState = false;   // não está mais sendo usado para o disparo brusco em si
+bool pirState = false;
+bool pirLastState = false;
 unsigned long lastPIRDetection = 0;
 const unsigned long pirCooldown = 3000;
 
-// Parâmetros para "movimento brusco" no PIR
-const unsigned long pirBruscoMinHighTime = 200; // em ms: tempo mínimo em HIGH p/ considerar movimento brusco
-unsigned long pirHighStart = 0;                 // quando o sinal HIGH começou
-bool pirHighConfirmado = false;                 // se já confirmamos esse pulso HIGH como detecção
+const unsigned long pirBruscoMinHighTime = 200;
+unsigned long pirHighStart = 0;
+bool pirHighConfirmado = false;
 
-// Sensor de luminosidade (LDR)
-const int PIN_LDR = 34;      // somente analógico
-int luminosidade = 0;        // valor em 0–4095 (ADC)
+const int PIN_LDR = 34;
+int luminosidade = 0;
 
-// Buzzer
-const int PIN_BUZZER = 15; // Defina o pino do buzzer
+const int PIN_BUZZER = 15;
 
-// ===================== DADOS DO DASHBOARD ======================
-
+// =====================================================================
+// Dashboard
+// =====================================================================
 int totalDeteccoes = 0;
 int atividadesHoje = 0;
-int totalMH = 0;             // detecções do sensor MH
-int totalPIR = 0;            // detecções do PIR
+int totalMH = 0;
+int totalPIR = 0;
 int statusBateria = 87;
 
-int detecPorDia[7]   = {0, 0, 0, 0, 0, 0, 0};
-int detecPorTipo[3]  = {0, 0, 0};
+int detecPorDia[7]   = {0,0,0,0,0,0,0};
+int detecPorTipo[3]  = {0,0,0};
 const char* horarioPico = "18h-20h";
 
-
-// ===================== REGISTRO DE DETECÇÃO ======================
-
-void registraDeteccao(const char* origem) {
-  totalDeteccoes++;
-  atividadesHoje++;
-  detecPorDia[0]++;
-
-  // Aqui você pode diferenciar o tipo se quiser
-  if (strcmp(origem, "MH") == 0) {
-    detecPorTipo[0]++;  // por exemplo, índice 0 para MH
-  } else if (strcmp(origem, "PIR") == 0) {
-    detecPorTipo[1]++;  // índice 1 para PIR
-  }
-
-  Serial.print("Detecção [");
-  Serial.print(origem);
-  Serial.print("] — Total: ");
-  Serial.println(totalDeteccoes);
-  tocarBuzzer(100); // toca o buzzer por 100 ms
-}
-
-// ===================== TOCAR BUZZER ======================
-
+// =====================================================================
+// Funções
+// =====================================================================
 void tocarBuzzer(int duracaoMs) {
   pinMode(PIN_BUZZER, OUTPUT);
   digitalWrite(PIN_BUZZER, HIGH);
@@ -78,10 +87,27 @@ void tocarBuzzer(int duracaoMs) {
   digitalWrite(PIN_BUZZER, LOW);
 }
 
+void registraDeteccao(const char* origem) {
+  totalDeteccoes++;
+  atividadesHoje++;
+  detecPorDia[0]++;
 
+  if (strcmp(origem, "MH") == 0) detecPorTipo[0]++;
+  else if (strcmp(origem, "PIR") == 0) detecPorTipo[1]++;
 
-// ===================== LEITURA DO SENSOR MH ======================
+  Serial.print("Detecção [");
+  Serial.print(origem);
+  Serial.print("] — Total: ");
+  Serial.println(totalDeteccoes);
 
+  tocarBuzzer(100);
+
+  // ===================== MQTT SEND =====================
+  String topic = String("esp32/sensores/") + origem;
+  mqtt.publish(topic.c_str(), "1");
+}
+
+// MH ====================================================
 void lerMH() {
   int raw = digitalRead(PIN_MH);
   mhState = (raw == HIGH);
@@ -97,38 +123,29 @@ void lerMH() {
   mhLastState = mhState;
 }
 
-
-// ===================== LEITURA DO SENSOR PIR (APENAS MOVIMENTO BRUSCO) ======================
-
+// PIR ===================================================
 void lerPIR() {
   int raw = digitalRead(PIN_PIR);
   unsigned long now = millis();
 
   if (raw == HIGH) {
-    // Se acabou de ficar HIGH, marca o início
-    if (pirHighStart == 0) {
-      pirHighStart = now;
-    }
+    if (pirHighStart == 0) pirHighStart = now;
 
-    // Se ainda não confirmamos esse HIGH como detecção
     if (!pirHighConfirmado) {
       unsigned long tempoHigh = now - pirHighStart;
 
-      // "Movimento brusco": o sinal ficou HIGH por pelo menos pirBruscoMinHighTime
       if (tempoHigh >= pirBruscoMinHighTime) {
-        // Respeita o cooldown entre detecções
         if (now - lastPIRDetection > pirCooldown) {
           totalPIR++;
           registraDeteccao("PIR");
           lastPIRDetection = now;
         }
 
-        pirHighConfirmado = true;  // já contamos esse pulso
+        pirHighConfirmado = true;
         pirState = true;
       }
     }
   } else {
-    // Sinal LOW: reseta estado para próxima possível detecção
     pirHighStart = 0;
     pirHighConfirmado = false;
     pirState = false;
@@ -137,24 +154,25 @@ void lerPIR() {
   pirLastState = pirState;
 }
 
-
-// ===================== LEITURA DO SENSOR DE LUMINOSIDADE (LDR) ======================
-
+// LDR ===================================================
 void lerLDR() {
-  luminosidade = analogRead(PIN_LDR); // 0 a 4095
-  // você pode normalizar ou converter para lux depois
+  luminosidade = analogRead(PIN_LDR);
+
+  // envia luminosidade continuamente (1x por loop)
+  char buffer[16];
+  sprintf(buffer, "%d", luminosidade);
+  mqtt.publish("esp32/sensores/ldr", buffer);
 }
 
-
-// ===================== DASHBOARD JSON (rota /dados) ======================
-
+// =====================================================================
+// Dashboard JSON
+// =====================================================================
 void handleDashboardDados() {
   String json = "{";
 
   json += "\"totalDeteccoes\":" + String(totalDeteccoes) + ",";
   json += "\"atividadesHoje\":" + String(atividadesHoje) + ",";
   json += "\"statusBateria\":" + String(statusBateria) + ",";
-
   json += "\"totalMH\":" + String(totalMH) + ",";
   json += "\"totalPIR\":" + String(totalPIR) + ",";
   json += "\"luminosidade\":" + String(luminosidade) + ",";
@@ -180,65 +198,62 @@ void handleDashboardDados() {
   server.send(200, "application/json", json);
 }
 
-
-// ===================== DASHBOARD HTML (rota /dashboard) ======================
-
+// =====================================================================
+// HTML
+// =====================================================================
 void handleDashboardPage() {
-  // tenta abrir /dashboard.html dentro do SPIFFS
   File file = SPIFFS.open("/dashboard.html", "r");
   if (!file) {
-    Serial.println("Falha ao abrir /dashboard.html");
     server.send(500, "text/plain", "Erro ao carregar dashboard.html");
     return;
   }
 
-  // envia o arquivo como resposta HTTP
   server.streamFile(file, "text/html");
   file.close();
 }
 
-
-// ===================== SETUP ======================
-
+// =====================================================================
+// SETUP
+// =====================================================================
 void setup() {
   Serial.begin(115200);
 
-  pinMode(PIN_MH, INPUT);  // se precisar, mude para INPUT_PULLUP
+  pinMode(PIN_MH, INPUT);
   pinMode(PIN_PIR, INPUT);
-  pinMode(PIN_LDR, INPUT); // analógico
 
-  // Inicia SPIFFS
   if (!SPIFFS.begin(true)) {
-    Serial.println("Falha ao montar SPIFFS");
-  } else {
-    Serial.println("SPIFFS montado com sucesso");
+    Serial.println("Erro ao iniciar SPIFFS");
   }
 
   WiFi.mode(WIFI_STA);
   WiFi.begin(ssid, password);
 
-  Serial.printf("Conectando ao WiFi %s", ssid);
+  Serial.print("Conectando ao WiFi");
   while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
     Serial.print(".");
+    delay(500);
   }
 
-  Serial.println("\nConectado!");
-  Serial.print("IP da ESP32: ");
+  Serial.println("\nWiFi conectado");
+  Serial.print("IP: ");
   Serial.println(WiFi.localIP());
 
-  // Rotas
-  server.on("/dashboard", handleDashboardPage);  // HTML
-  server.on("/dados", handleDashboardDados);     // JSON
+  mqtt.setServer(mqtt_server, mqtt_port);
+
+  server.on("/dashboard", handleDashboardPage);
+  server.on("/dados", handleDashboardDados);
 
   server.begin();
   Serial.println("Servidor HTTP iniciado");
 }
 
-
-// ===================== LOOP ======================
-
+// =====================================================================
+// LOOP
+// =====================================================================
 void loop() {
+  if (!mqtt.connected()) mqttReconnect();
+  mqtt.loop();
+
   server.handleClient();
 
   lerMH();
