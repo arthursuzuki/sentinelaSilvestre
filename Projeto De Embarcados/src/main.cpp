@@ -32,6 +32,9 @@ bool pirHighConfirmado = false;                 // se já confirmamos esse pulso
 const int PIN_LDR = 34;      // somente analógico
 int luminosidade = 0;        // valor em 0–4095 (ADC)
 
+// Buzzer
+const int PIN_BUZZER = 15; // Defina o pino do buzzer
+
 // ===================== DADOS DO DASHBOARD ======================
 
 int totalDeteccoes = 0;
@@ -63,7 +66,18 @@ void registraDeteccao(const char* origem) {
   Serial.print(origem);
   Serial.print("] — Total: ");
   Serial.println(totalDeteccoes);
+  tocarBuzzer(100); // toca o buzzer por 100 ms
 }
+
+// ===================== TOCAR BUZZER ======================
+
+void tocarBuzzer(int duracaoMs) {
+  pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_BUZZER, HIGH);
+  delay(duracaoMs);
+  digitalWrite(PIN_BUZZER, LOW);
+}
+
 
 
 // ===================== LEITURA DO SENSOR MH ======================
